@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Project: Leo's Lab</title>
+    <style>
+        /* === 全局样式 (二次元波普风) === */
+        body {
+            background-color: #fffbe6;
+            background-image: radial-gradient(#ddd 15%, transparent 16%), radial-gradient(#ddd 15%, transparent 16%);
+            background-size: 20px 20px;
+            background-position: 0 0, 10px 10px;
+            font-family: "Arial Rounded MT Bold", "Helvetica Neue", sans-serif;
+            margin: 0; padding: 0; color: #333;
+            overflow-x: hidden; user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 底部导航栏 */
+        .tab-bar {
+            position: fixed; bottom: 0; left: 0; width: 100%; height: 60px;
+            background: #fff; border-top: 4px solid #000;
+            display: flex; justify-content: space-around; align-items: center;
+            z-index: 100; box-shadow: 0 -4px 10px rgba(0,0,0,0.1);
+        }
+        .tab-item {
+            text-align: center; font-size: 12px; font-weight: bold; color: #999; flex: 1;
+            cursor: pointer;
+        }
+        .tab-item.active { color: #ff6b6b; font-size: 14px; }
+        .tab-icon { font-size: 20px; display: block; margin-bottom: 2px; }
+
+        /* 页面容器 */
+        .page { padding: 20px; padding-bottom: 120px; display: none; }
+        .page.active { display: block; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* === 通用组件 === */
+        .pop-card {
+            background: #fff; border: 3px solid #000; border-radius: 12px;
+            box-shadow: 5px 5px 0 #000; margin-bottom: 15px; padding: 15px;
+            position: relative;
+        }
+        .pop-card.yellow { background: #ffd700; }
+        .pop-card.blue { background: #40e0d0; }
+        
+        .section-header {
+            font-size: 14px; font-weight: 900; margin: 25px 0 10px 0;
+            background: #000; color: #fff; display: inline-block;
+            padding: 3px 10px; transform: skew(-10deg);
+        }
+
+        /* === 首页 (Lab) === */
+        .comic-bubble {
+            background: #fff; border: 3px solid #000; border-radius: 15px;
+            padding: 10px; display: flex; align-items: center; margin-bottom: 15px;
+            box-shadow: 5px 5px 0 #000; transform: rotate(-1deg);
+        }
+        .notice-text { color: #ff4d4f; font-weight: bold; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        /* 学期进度条 */
+        .semester-bar-box { margin-bottom: 20px; }
+        .semester-label { font-size: 10px; font-weight: bold; color: #666; display: flex; justify-content: space-between; margin-bottom: 2px;}
+        .semester-track { height: 8px; background: #eee; border: 2px solid #000; border-radius: 6px; overflow: hidden; }
+        .semester-fill { height: 100%; background: #ff6b6b; width: 0%; transition: width 1s linear; }
+
+        .stats-row { display: flex; gap: 10px; margin-bottom: 15px; }
+        .card-label { font-size: 10px; font-weight: 900; opacity: 0.7; }
+        .card-value { font-size: 24px; font-weight: 900; }
+
+        /* 实验室状态栏 */
+        .lab-status-bar {
+            background: #e6f7ff; border: 2px dashed #1890ff; border-radius: 8px;
+            padding: 8px; margin-bottom: 15px; font-size: 11px; color: #1890ff; font-weight: bold;
+            display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+        }
+        .status-badge { background: #1890ff; color: #fff; padding: 1px 4px; border-radius: 4px; font-size: 10px;}
+        .status-badge.temp { background: #ff6b6b; animation: pulse 1s infinite alternate; }
+        .status-badge.policy { background: #000; color: #ffd700; border: 1px solid #ffd700; }
+
+        /* 设备监控栏 */
+        .equip-monitor {
+            display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 20px;
+        }
+        .equip-item {
+            min-width: 80px; border: 2px solid #000; border-radius: 8px; padding: 8px; background: #fff;
+            text-align: center; cursor: pointer; position: relative;
+        }
+        .equip-item:active { transform: scale(0.95); }
+        .equip-item.broken { border-color: #ff4d4f; background: #ffe6e6; }
+        .equip-name { font-size: 10px; font-weight: bold; margin-bottom: 4px; white-space: nowrap; }
+        .equip-hp { height: 4px; background: #eee; border-radius: 2px; overflow: hidden; }
+        .equip-hp-fill { height: 100%; background: #52c41a; }
+        .equip-hp-fill.low { background: #ff4d4f; }
+        .repair-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6);
+            color: #fff; display: flex; align-items: center; justify-content: center; font-size: 10px; border-radius: 6px;
+            opacity: 0; transition: 0.2s;
+        }
+        .equip-item:hover .repair-overlay { opacity: 1; }
+
+        /* 策略切换 */
+        .strategy-box { display: flex; gap: 5px; margin-bottom: 20px; background: #fff; border: 2px solid #000; padding: 5px; border-radius: 30px; }
+        .strat-opt { flex: 1; text-align: center; font-size: 12px; font-weight: bold; padding: 5px; border-radius: 20px; cursor: pointer; color: #999; }
+        .strat-opt.active { background: #000; color: #fff; }
+
+        .anime-btn {
+            width: 120px; height: 120px; border-radius: 50%; border: 4px solid #000;
+            background: #ff6b6b; box-shadow: 0 6px 0 #c92a2a; margin: 0 auto;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; position: relative;
+        }
+        .anime-btn:active { transform: translateY(4px); box-shadow: none; }
+        .spin { font-size: 36px; margin-bottom: 2px; animation: bounce 2s infinite; }
+        .btn-txt { font-size: 16px; color: #fff; font-weight: 900; text-shadow: 2px 2px 0 #000; }
+        
+        /* 中控台下半部分布局 */
+        .lab-lower { display: flex; gap: 15px; margin-bottom: 20px; align-items: center; }
+        .quick-actions { display: flex; flex-direction: column; gap: 10px; }
+        .quick-btn { 
+            background: #722ed1; color: #fff; border: 2px solid #000; border-radius: 8px; padding: 8px 12px; 
+            font-size: 12px; font-weight: bold; cursor: pointer; box-shadow: 2px 2px 0 #000; text-align: center;
+        }
+        .quick-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #000; }
+
+        .grid-box { display: flex; flex-wrap: wrap; gap: 8px; }
+        .pixel-char {
+            width: 45px; height: 45px; border: 3px solid #000; border-radius: 8px;
+            display: flex; align-items: center; justify-content: center; font-size: 20px;
+            position: relative; background: #fff; transition: all 0.2s;
+        }
+        .pixel-char.undergrad { background: #eee; }
+        .pixel-char.master { background: #ffccff; }
+        .pixel-char.phd { background: #ccff90; }
+        .pixel-char.postdoc { background: #ffd591; border-color: #fa8c16; }
+        .pixel-char.lecturer { background: #ffccc7; border-color: #f5222d; }
+        
+        .pixel-char.empty { opacity: 0.5; color: #999; font-weight: bold; font-size: 18px;}
+        .pixel-char.add-btn { background: #e6f7ff; border-style: dashed; cursor: pointer; flex-direction: column; }
+        
+        .pixel-char.slacking { background: #aaa !important; animation: shake 2s infinite; cursor: pointer; }
+        .pixel-char.slacking::after { content: "💤"; position: absolute; top: -5px; right: -5px; font-size: 14px; }
+        .pixel-char.working:active { transform: scale(0.9); }
+        .pixel-char.broken { border-color: #ff4d4f; background: #ffe6e6; }
+        .pixel-char.broken::after { content: "💔"; position: absolute; top: -5px; right: -5px; font-size: 12px; }
+        
+        .add-price { font-size: 9px; color: #ff4d4f; font-weight: bold; }
+        .zzz { position: absolute; top: -5px; right: -5px; background: #fff; border: 1px solid #000; font-size: 10px; padding: 0 3px; border-radius: 5px; }
+
+        /* === 人事 (Team) === */
+        .market-scroll { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; }
+        .market-card {
+            min-width: 100px; background: #fff; border: 3px solid #000; border-radius: 8px;
+            padding: 10px; text-align: center; box-shadow: 4px 4px 0 #000; cursor: pointer; position: relative;
+        }
+        .market-card:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 #000; }
+        .market-card.locked { filter: grayscale(1); opacity: 0.7; cursor: not-allowed; }
+        .lock-icon { position: absolute; top: 5px; right: 5px; font-size: 14px; }
+        
+        .staff-card { border-left: 8px solid #40e0d0; display: flex; justify-content: space-between; align-items: center; padding: 10px; }
+        .staff-left { flex: 1; }
+        .staff-name { font-weight: 900; font-size: 16px; margin-bottom: 5px; }
+        
+        .tag { font-size: 10px; padding: 2px 5px; border: 1px solid #000; border-radius: 4px; margin-right: 5px; }
+        .tag.master { background: #ffccff; }
+        .tag.phd { background: #ccff90; }
+        .tag.postdoc { background: #ffd591; }
+        .tag.lecturer { background: #ffccc7; }
+        .buff-tag { font-size: 10px; background: #722ed1; color: #fff; padding: 2px 4px; border-radius: 4px; margin-left: 5px;}
+        
+        .progress-bar { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; width: 100px; margin-top: 5px; border: 1px solid #ccc;}
+        .progress-fill { height: 100%; background: #40e0d0; width: 100%; transition: width 0.5s; }
+        
+        /* 操作按钮组 */
+        .action-group { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+        .mini-btn {
+            background: #ff6b6b; color: #fff; border: 2px solid #000; padding: 5px 10px;
+            font-size: 12px; font-weight: bold; border-radius: 5px; cursor: pointer;
+            box-shadow: 3px 3px 0 #000; width: 80px;
+        }
+        .mini-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
+        .mini-btn.disabled { background: #ccc; box-shadow: none; border-color: #999; color: #666; cursor: not-allowed; }
+
+        .manage-btn {
+            background: #fff; color: #333; border: 2px solid #333; padding: 5px 10px;
+            font-size: 12px; font-weight: bold; border-radius: 5px; cursor: pointer;
+            box-shadow: 2px 2px 0 #000; width: 80px;
+        }
+        .manage-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #000; }
+
+        .cake-txt { font-size: 10px; color: #666; font-weight: bold; margin-right: 5px; display: block; text-align: center; margin-bottom: 2px;}
+
+        /* === 行政处 (Office) === */
+        /* 制度选择器 (优化版) */
+        .policy-selector { display: flex; flex-direction: column; gap: 10px; }
+        .policy-btn {
+            padding: 10px; border: 2px solid #ccc; border-radius: 8px; color: #999;
+            cursor: pointer; background: #fff; display: flex; justify-content: space-between; align-items: center;
+        }
+        .policy-btn.active { border-color: #000; background: #fffbe6; color: #000; box-shadow: 4px 4px 0 #000; transform: translate(-2px, -2px);}
+        .p-name { font-weight: 900; font-size: 14px; }
+        .p-desc { font-size: 10px; color: #666; max-width: 200px; text-align: right; }
+        .policy-btn.active .p-desc { color: #ff4d4f; font-weight: bold; }
+
+        .upgrade-item {
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 2px dashed #ccc; padding: 10px 0;
+        }
+        .upgrade-item:last-child { border-bottom: none; }
+        .up-icon { font-size: 24px; margin-right: 10px; }
+        .up-info { flex: 1; }
+        .up-name { font-weight: 900; font-size: 14px; }
+        .up-desc { font-size: 10px; color: #666; margin-top: 2px; }
+        .up-cost { font-weight: bold; color: #ff4d4f; font-size: 12px; margin-top: 2px; }
+        .buy-btn {
+            background: #52c41a; color: #fff; border: 2px solid #000; padding: 5px 12px;
+            font-size: 12px; font-weight: bold; border-radius: 20px; cursor: pointer;
+            box-shadow: 2px 2px 0 #000;
+        }
+        .buy-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #000; }
+        .buy-btn.repair { background: #fa8c16; } 
+        
+        .durability-bar { height: 4px; background: #eee; width: 100%; margin-top: 4px; border-radius: 2px; }
+        .durability-fill { height: 100%; background: #1890ff; }
+
+        /* 投稿按钮 */
+        .submit-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-top: 10px; }
+        .submit-btn {
+            padding: 8px; border: 2px solid #000; border-radius: 8px; cursor: pointer; text-align: center; background: #fff;
+            box-shadow: 2px 2px 0 #000; position: relative;
+        }
+        .submit-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+        .submit-btn.high { border-color: #ff4d4f; color: #ff4d4f; }
+        .submit-name { font-weight: 900; font-size: 11px; }
+        .submit-prob { font-size: 9px; color: #666; }
+
+        /* 物资卡片 */
+        .supply-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .supply-card {
+            border: 2px solid #000; border-radius: 8px; padding: 10px; background: #fffbe6;
+            text-align: center; cursor: pointer; transition: 0.1s;
+        }
+        .supply-card:active { transform: scale(0.95); background: #fff0f6; }
+        .supply-name { font-weight: bold; font-size: 12px; }
+        .supply-effect { font-size: 10px; color: #666; margin: 5px 0;}
+        .supply-price { color: #ff4d4f; font-weight: 900; font-size: 12px; }
+
+        .project-card {
+            background: #f0f5ff; border: 2px solid #1890ff; border-radius: 8px; padding: 10px; margin-bottom: 10px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .proj-req { font-size: 10px; color: #666; }
+        .proj-reward { color: #ff6b6b; font-weight: 900; }
+
+        /* 晋升考核卡片 */
+        .rank-req-list { margin-top: 10px; }
+        .rank-req-item { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; color: #555; }
+        .rank-req-item.ok { color: #52c41a; font-weight: bold; }
+        .rank-req-item.ok::after { content: "✔"; margin-left: 5px; }
+        .rank-req-item.no { color: #ff4d4f; }
+        .rank-req-item.no::after { content: "✘"; margin-left: 5px; }
+        .rank-reward { font-size: 12px; color: #722ed1; margin-top: 10px; background: #f9f0ff; padding: 5px; border-radius: 4px; }
+
+        /* === 模态框 (Modal) === */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); z-index: 999; display: none;
+            justify-content: center; align-items: center;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal-box {
+            background: #fffbe6; width: 85%; max-width: 400px;
+            border: 4px solid #000; border-radius: 15px;
+            padding: 20px; box-shadow: 10px 10px 0 #ff6b6b;
+            position: relative;
+        }
+        .modal-title { font-size: 18px; font-weight: 900; text-align: center; margin-bottom: 20px; text-transform: uppercase; border-bottom: 2px dashed #000; padding-bottom: 10px;}
+        .candidate-list { display: flex; flex-direction: column; gap: 10px; max-height: 400px; overflow-y: auto;}
+        .candidate-card {
+            background: #fff; border: 2px solid #000; border-radius: 8px; padding: 10px;
+            display: flex; justify-content: space-between; align-items: center;
+            cursor: pointer; transition: 0.2s;
+        }
+        .candidate-card:active { transform: scale(0.98); background: #e6f7ff; }
+        .c-info { font-size: 12px; color: #666;}
+        .c-name { font-weight: bold; font-size: 14px; margin-bottom: 4px; }
+        .c-buff { color: #722ed1; font-weight: bold; display: block; margin-top: 2px; font-size: 12px;}
+        .c-stats { color: #333; margin-top: 2px; font-family: monospace; font-size: 12px;}
+        .c-tag { font-size: 10px; background: #eee; padding: 1px 4px; border-radius: 4px; margin-left: 5px; font-weight: normal;}
+        .close-btn {
+            position: absolute; top: 10px; right: 10px; font-size: 20px; font-weight: bold; cursor: pointer;
+        }
+        
+        .manage-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px;}
+        .manage-btn-lg {
+            padding: 10px; border: 2px solid #000; border-radius: 8px; cursor: pointer;
+            font-weight: bold; display: flex; justify-content: space-between; align-items: center;
+        }
+        .manage-btn-lg:active { transform: translate(2px, 2px); }
+        .manage-cost { font-size: 12px; font-weight: normal; }
+
+        /* === Toast 提示 === */
+        #toast {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9); color: #fff; padding: 15px 25px; border-radius: 8px;
+            font-size: 14px; z-index: 1000; display: none; text-align: center; line-height: 1.5;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3); border: 2px solid #fff;
+        }
+
+        @keyframes pulse { 0% { opacity: 1; } 100% { opacity: 0.6; } }
+        @keyframes shake { 0% { transform: translate(1px, 1px) rotate(0deg); } 10% { transform: translate(-1px, -2px) rotate(-1deg); } 20% { transform: translate(-3px, 0px) rotate(1deg); } 30% { transform: translate(3px, 2px) rotate(0deg); } 40% { transform: translate(1px, -1px) rotate(1deg); } 50% { transform: translate(-1px, 2px) rotate(-1deg); } 60% { transform: translate(-3px, 1px) rotate(0deg); } 70% { transform: translate(3px, 1px) rotate(-1deg); } 80% { transform: translate(-1px, -1px) rotate(1deg); } 90% { transform: translate(1px, 2px) rotate(0deg); } 100% { transform: translate(1px, -2px) rotate(-1deg); } }
+        @keyframes bounce { 0%, 100% {transform: translateY(0);} 50% {transform: translateY(-5px);} }
+    </style>
+</head>
+<body>
+
+    <!-- 提示框 -->
+    <div id="toast">提示信息</div>
+
+    <!-- 招募模态框 -->
+    <div id="modal-recruit" class="modal-overlay">
+        <div class="modal-box">
+            <div class="close-btn" onclick="ui.closeModal()">×</div>
+            <div class="modal-title">人才库简历</div>
+            <div id="candidate-list" class="candidate-list">
+                <!-- JS 动态生成 -->
+            </div>
+            <div style="text-align: center; margin-top: 15px; font-size: 12px; color: #666;">点击卡片直接录用</div>
+        </div>
+    </div>
+
+    <!-- 成员管理模态框 -->
+    <div id="modal-manage" class="modal-overlay">
+        <div class="modal-box">
+            <div class="close-btn" onclick="ui.closeModal()">×</div>
+            <div class="modal-title" id="manage-title">员工管理</div>
+            <div id="manage-body">
+                <!-- JS 动态生成 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 页面1: 中控台 -->
+    <div id="page-lab" class="page active">
+        <div class="comic-bubble">
+            <span style="font-size: 20px; margin-right: 10px;">📢</span>
+            <div id="notice-text" class="notice-text">实验室系统启动中...</div>
+        </div>
+
+        <!-- 学期倒计时条 -->
+        <div class="semester-bar-box">
+            <div class="semester-label">
+                <span>SEMESTER COUNTDOWN (Pie Limit Reset)</span>
+                <span id="semester-time">300s</span>
+            </div>
+            <div class="semester-track">
+                <div id="semester-fill" class="semester-fill"></div>
+            </div>
+        </div>
+
+        <div class="stats-row">
+            <div class="pop-card yellow" style="flex:1">
+                <div class="card-label">科研经费 (FUNDS)</div>
+                <div id="score-display" class="card-value">0</div>
+            </div>
+            <div class="pop-card blue" style="flex:1">
+                <div class="card-label">产出效率 (RATE)</div>
+                <div id="rate-display" class="card-value">+0/s</div>
+            </div>
+        </div>
+
+        <!-- 实验室状态监控 -->
+        <div id="lab-status-panel" class="lab-status-bar" style="display:none;">
+            <!-- JS填充 -->
+        </div>
+
+        <!-- 策略切换 -->
+        <div class="strategy-box">
+            <div class="strat-opt active" id="strat-balance" onclick="game.setStrategy('balance')">⚖️ 平衡</div>
+            <div class="strat-opt" id="strat-speed" onclick="game.setStrategy('speed')">⚡ 竞速</div>
+            <div class="strat-opt" id="strat-quality" onclick="game.setStrategy('quality')">💎 质量</div>
+        </div>
+
+        <!-- 设备监控 -->
+        <div style="font-size:10px; font-weight:bold; margin-bottom:5px;">EQUIPMENT STATUS (Click to Repair)</div>
+        <div class="equip-monitor" id="equip-monitor">
+            <!-- JS 填充 -->
+            <div style="font-size:10px; color:#999; padding:5px;">暂无设备，去行政处购买</div>
+        </div>
+
+        <div class="lab-lower">
+            <div class="anime-btn" onclick="game.manualClick()">
+                <div class="spin">⚗️</div>
+                <div class="btn-txt">做实验</div>
+            </div>
+            <div class="quick-actions">
+                <div class="quick-btn" onclick="game.wakeAll()">📢 一键唤醒<br><span style="font-size:9px; font-weight:normal;">(¥100)</span></div>
+            </div>
+        </div>
+
+        <div class="pop-card">
+            <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-weight:bold; font-size:12px;">
+                <span>实验室成员 (点击摸鱼小人提醒)</span>
+                <span id="seat-badge" style="background:#333; color:#fff; padding:2px 6px; border-radius:4px;">0/2</span>
+            </div>
+            <div id="grid-box" class="grid-box">
+                <!-- JS动态渲染 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 页面2: 人事部 -->
+    <div id="page-team" class="page">
+        <div class="section-header">基础招聘 (BASIC)</div>
+        <div class="market-scroll">
+            <div class="market-card" onclick="game.recruit('undergrad')">
+                <div style="font-size:30px">🐹</div>
+                <div style="font-weight:bold; font-size:12px">本科生</div>
+                <div style="color:#ff4d4f; font-weight:900">¥150</div>
+            </div>
+            <div class="market-card" style="background:#fff0f6; border-color:#ff85c0" onclick="game.recruit('master')">
+                <div style="font-size:30px">🐱</div>
+                <div style="font-weight:bold; font-size:12px">硕士生</div>
+                <div style="color:#ff4d4f; font-weight:900">¥1200</div>
+            </div>
+            <div class="market-card" style="background:#f9f0ff; border-color:#722ed1" onclick="game.recruit('phd')">
+                <div style="font-size:30px">🦁</div>
+                <div style="font-weight:bold; font-size:12px">博士生</div>
+                <div style="color:#ff4d4f; font-weight:900">¥8000</div>
+            </div>
+        </div>
+
+        <div class="section-header">高端引进 (ELITE)</div>
+        <div class="market-scroll">
+            <!-- 博士后 (Lv3解锁) -->
+            <div id="card-postdoc" class="market-card locked" style="background:#fff7e6; border-color:#fa8c16" onclick="game.recruit('postdoc')">
+                <div class="lock-icon">🔒 Lv3</div>
+                <div style="font-size:30px">🦊</div>
+                <div style="font-weight:bold; font-size:12px">博士后</div>
+                <div style="color:#ff4d4f; font-weight:900">¥15000</div>
+            </div>
+            <!-- 青椒 (Lv4解锁) -->
+            <div id="card-lecturer" class="market-card locked" style="background:#fff1f0; border-color:#f5222d" onclick="game.recruit('lecturer')">
+                <div class="lock-icon">🔒 Lv4</div>
+                <div style="font-size:30px">🐉</div>
+                <div style="font-weight:bold; font-size:12px">青椒</div>
+                <div style="color:#ff4d4f; font-weight:900">¥30000</div>
+            </div>
+        </div>
+        <div style="font-size:10px; color:#999; margin-top:5px; text-align:center;">* 高级人才自带经费项目，产出极高</div>
+
+        <div class="section-header">成员管理 (MANAGE)</div>
+        <div id="team-buff-display" style="font-size:12px; color:#722ed1; margin-bottom:10px; font-weight:bold; min-height: 16px;"></div>
+        <div id="staff-list">
+            <!-- JS渲染 -->
+        </div>
+    </div>
+
+    <!-- 页面3: 行政处 -->
+    <div id="page-office" class="page">
+        <div class="pop-card" style="display:flex; align-items:center; background:#fff0f6;">
+            <div style="font-size:40px; margin-right:15px; border:2px solid #000; border-radius:50%; width:50px; height:50px; text-align:center; line-height:50px; background:#fff;">🎓</div>
+            <div>
+                <div style="font-size:14px; font-weight:bold; color:#333; margin-bottom:4px;">Leo老师</div>
+                <div id="level-title" style="font-size:20px; font-weight:900; color:#ff4d4f">青椒 (LV1)</div>
+                <div id="total-xp" style="font-size:12px; font-weight:bold; color:#666">累计声望: 0</div>
+                <div id="paper-count" style="font-size:12px; font-weight:bold; color:#722ed1">论文: 0</div>
+            </div>
+        </div>
+        
+        <div class="section-header">课题组制度 (POLICY)</div>
+        <div class="pop-card">
+            <div class="policy-selector" id="policy-list">
+                <!-- JS渲染 -->
+            </div>
+            <div style="font-size:10px; color:#999; margin-top:5px;">* 制度每学期只能调整一次</div>
+        </div>
+
+        <div class="section-header">晋升考核 (RANK)</div>
+        <div class="pop-card" id="rank-evaluation-box">
+            <!-- JS 动态渲染晋升条件 -->
+        </div>
+
+        <div class="section-header">成果发表 (PUBLISH)</div>
+        <div class="pop-card">
+            <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+                <span style="font-weight:bold;">手稿库存: <span id="manuscript-count" style="color:#1890ff">0</span></span>
+            </div>
+            <div class="submit-grid" id="manuscript-grid">
+                <!-- JS 动态渲染手稿 -->
+            </div>
+        </div>
+
+        <div class="section-header">物资采购 (SUPPLIES)</div>
+        <div class="pop-card">
+            <div class="supply-grid" id="supply-list">
+                <!-- JS渲染 -->
+            </div>
+        </div>
+
+        <div class="section-header">设施管理 (FACILITIES)</div>
+        <div class="pop-card">
+            <div id="upgrade-list">
+                <!-- JS渲染 -->
+            </div>
+        </div>
+        
+        <div class="section-header">项目申请 (FUNDING)</div>
+        <div class="pop-card">
+            <div id="project-list">
+                <!-- JS渲染 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部导航 -->
+    <div class="tab-bar">
+        <div class="tab-item active" onclick="ui.switchTab('lab', this)">
+            <span class="tab-icon">🧪</span>中控台
+        </div>
+        <div class="tab-item" onclick="ui.switchTab('team', this)">
+            <span class="tab-icon">👥</span>人事部
+        </div>
+        <div class="tab-item" onclick="ui.switchTab('office', this)">
+            <span class="tab-icon">💼</span>行政处
+        </div>
+    </div>
+
+<script>
+// === 游戏逻辑核心 (Game Engine) ===
+const game = {
+    data: {
+        score: 0,
+        totalScore: 0,
+        papers: 0,
+        manuscripts: { C:0, B:0, A:0, S:0 }, 
+        level: 1, 
+        title: "青椒",
+        students: [],
+        maxSeats: 2,
+        gameTick: 0,
+        semesterDuration: 300, 
+        costs: { undergrad: 150, master: 1200, phd: 8000, postdoc: 15000, lecturer: 30000, seat: 1000 },
+        ownedUpgrades: [], 
+        claimedProjects: [],
+        
+        currentPolicy: 'normal',
+        currentStrategy: 'balance', // balance, speed, quality
+        policyChangedThisSemester: false,
+        tempBuffs: {},
+
+        // === 制度库 ===
+        policies: [
+            { id: 'normal', name: '朝九晚五', desc: '无额外加成，身心健康', out: 1.0, san: 1.0 },
+            { id: '996', name: '996福报', desc: '产出+50% | SAN消耗+100% | 易崩坏', out: 1.5, san: 2.0 },
+            { id: 'happy', name: '快乐科研', desc: '产出-20% | SAN消耗-50% | 养生', out: 0.8, san: 0.5 },
+            { id: 'push', name: '经费至上', desc: '产出+20% | 论文掉率-50% | 搞钱', out: 1.2, san: 1.2, paperMod: 0.5 }
+        ],
+
+        // === 扩展事件库 ===
+        events: [
+            { text: "💥 SPS模具炸了", val: -200 }, 
+            { text: "🧪 合成出纯相材料", val: 100 },
+            { text: "📉 电镜预约被取消", val: -50 },
+            { text: "🧹 打扫卫生捡到样品", val: 20 },
+            { text: "🔥 高温炉热电偶断了", val: -100 },
+            { text: "✨ 发现超高ZT值数据", val: 500 },
+            { text: "💤 组会全体睡着", val: -20 },
+            { text: "🏆 获得最佳海报奖", val: 150 },
+            { text: "💧 实验室漏水了", val: -80 },
+            { text: "💻 模拟计算结果吻合", val: 120 },
+            { text: "🚫 审稿人拒稿:无新意", val: -30 }
+        ],
+        flavorEvents: [
+            "💬 听说隔壁组发了篇 Science...",
+            "💬 谁把空调开这么低？冻死...",
+            "💬 大师兄又在帮师妹修电脑...",
+            "💬 今晚组会又要开到12点吗？",
+            "💬 试剂纯度好像不够...",
+            "💬 又是通宵的一天...",
+            "💬 食堂今天的鸡腿不错",
+            "💬 导师好像心情不好..."
+        ],
+        
+        // === 人才库 (大幅扩充) ===
+        roster: [
+            // 博士组 (8人)
+            { id: 'phd_luo', type: 'phd', name: '博士·罗', maxSan: 100, output: 80, cost: 8000, buff: 'output_boost', desc: '全员产出+20%', status: 0, slackChance: 0.05 },
+            { id: 'phd_fang', type: 'phd', name: '博士·方', maxSan: 100, output: 50, cost: 8000, buff: 'san_save', desc: '全员SAN消耗-20%', status: 0, slackChance: 0.05 },
+            { id: 'phd_li', type: 'phd', name: '博士·李', maxSan: 150, output: 60, cost: 8000, buff: 'finance_guard', desc: '坏消息概率-20%', status: 0, slackChance: 0.02 },
+            { id: 'phd_zhao', type: 'phd', name: '博士·赵', maxSan: 120, output: 70, cost: 8000, buff: 'none', desc: '稳健型选手', status: 0, slackChance: 0.03 },
+            { id: 'phd_qian', type: 'phd', name: '博士·钱', maxSan: 90, output: 90, cost: 8000, buff: 'none', desc: '高产脆皮', status: 0, slackChance: 0.01 },
+            { id: 'phd_sun', type: 'phd', name: '博士·孙', maxSan: 110, output: 65, cost: 8000, buff: 'none', desc: '大器晚成', status: 0, slackChance: 0.04 },
+            { id: 'phd_li2', type: 'phd', name: '博士·周', maxSan: 100, output: 75, cost: 8000, buff: 'none', desc: '实验狂魔', status: 0, slackChance: 0.02 },
+            { id: 'phd_wu', type: 'phd', name: '博士·吴', maxSan: 130, output: 55, cost: 8000, buff: 'none', desc: '心态极好', status: 0, slackChance: 0.1 },
+
+            // 博士后组 (Lv3 解锁)
+            { id: 'pd_1', type: 'postdoc', name: '博后·Alex', maxSan: 150, output: 120, cost: 15000, buff: 'none', desc: '海归精英', status: 0, slackChance: 0.01 },
+            { id: 'pd_2', type: 'postdoc', name: '博后·陈', maxSan: 140, output: 110, cost: 15000, buff: 'none', desc: '千锤百炼', status: 0, slackChance: 0.01 },
+            { id: 'pd_3', type: 'postdoc', name: '博后·Smith', maxSan: 120, output: 130, cost: 15000, buff: 'none', desc: '技术大牛', status: 0, slackChance: 0.02 },
+            { id: 'pd_4', type: 'postdoc', name: '博后·王', maxSan: 160, output: 100, cost: 15000, buff: 'none', desc: '带队能力强', status: 0, slackChance: 0.01 },
+
+            // 青椒组 (Lv4 解锁)
+            { id: 'lec_1', type: 'lecturer', name: '青椒·刘', maxSan: 200, output: 200, cost: 30000, buff: 'none', desc: '自带青基', status: 0, slackChance: 0 },
+            { id: 'lec_2', type: 'lecturer', name: '青椒·张', maxSan: 180, output: 220, cost: 30000, buff: 'none', desc: '文章机器', status: 0, slackChance: 0 },
+            
+            // 硕士组
+            { id: 'mas_zhang', type: 'master', name: '硕士·张', maxSan: 60, output: 25, cost: 1200, desc: '肝帝(高产低血)', status: 0, slackChance: 0.1 },
+            { id: 'mas_wang', type: 'master', name: '硕士·王', maxSan: 120, output: 10, cost: 1200, desc: '养生达人(低产高血)', status: 0, slackChance: 0.2 },
+            { id: 'mas_chen', type: 'master', name: '硕士·陈', maxSan: 90, output: 15, cost: 1200, desc: '均衡型', status: 0, slackChance: 0.15 },
+            { id: 'mas_liu', type: 'master', name: '硕士·刘', maxSan: 80, output: 18, cost: 1200, desc: '小镇做题家', status: 0, slackChance: 0.1 },
+            { id: 'mas_zhao', type: 'master', name: '硕士·赵', maxSan: 100, output: 12, cost: 1200, desc: '实验能手', status: 0, slackChance: 0.12 },
+            { id: 'mas_sun', type: 'master', name: '硕士·孙', maxSan: 70, output: 22, cost: 1200, desc: '激进派', status: 0, slackChance: 0.15 },
+            { id: 'mas_wu', type: 'master', name: '硕士·吴', maxSan: 70, output: 22, cost: 1200, desc: '数据狂人', status: 0, slackChance: 0.08 },
+            { id: 'mas_zheng', type: 'master', name: '硕士·郑', maxSan: 90, output: 18, cost: 1200, desc: '仪器维修工', status: 0, slackChance: 0.18 },
+            { id: 'mas_feng', type: 'master', name: '硕士·冯', maxSan: 130, output: 10, cost: 1200, desc: '睡神', status: 0, slackChance: 0.3 },
+            { id: 'mas_zhu', type: 'master', name: '硕士·朱', maxSan: 80, output: 15, cost: 1200, desc: '小福星', status: 0, slackChance: 0.1 },
+            { id: 'mas_wei', type: 'master', name: '硕士·魏', maxSan: 85, output: 16, cost: 1200, desc: '踏实肯干', status: 0, slackChance: 0.05 }
+        ],
+
+        // === 消耗品列表 ===
+        supplies: [
+            { id: 'reagent', name: '高纯试剂', cost: 500, desc: '30秒内全员产出+50%', duration: 30, type: 'output', val: 0.5 },
+            { id: 'tea', name: '下午茶', cost: 1000, desc: '全员SAN立即恢复+20', type: 'heal', val: 20 },
+            { id: 'maintain', name: '设备维保', cost: 2000, desc: '60秒内SAN消耗减半', duration: 60, type: 'san_resist', val: 0.5 }
+        ],
+
+        // === 升级列表 ===
+        upgrades: [
+            { id: 'coffee', name: '意式咖啡机', cost: 1500, desc: '全员SAN流失 -10%', type: 'san_buff', val: 0.9, maxDurability: 300 },
+            { id: 'server', name: '高性能工作站', cost: 3000, desc: '全员产出 +10%', type: 'out_buff', val: 1.1, maxDurability: 300 },
+            { id: 'tem', name: '二手透射电镜', cost: 10000, desc: '手稿品质提升', type: 'paper_buff', val: 2.0, maxDurability: 200 },
+            { id: 'printer', name: '3D打印机', cost: 5000, desc: '产出 +15%', type: 'out_buff', val: 1.15, maxDurability: 250 }
+        ],
+
+        // === 职称晋升体系 ===
+        ranks: [
+            { id: 1, name: "讲师", color: "#666" },
+            {
+                id: 2, name: "副教授", color: "#1890ff",
+                req: { score: 5000, totalScore: 10000, team: 2, papers: 0 },
+                reward: { manualClick: 20, desc: "手动实验产出 +20" }
+            },
+            {
+                id: 3, name: "教授", color: "#722ed1",
+                req: { score: 20000, totalScore: 100000, team: 4, papers: 3 },
+                reward: { unlockProject: 'key', desc: "解锁博士后招聘 / 重点项目" }
+            },
+            {
+                id: 4, name: "杰青", color: "#fa8c16",
+                req: { score: 100000, totalScore: 500000, team: 6, papers: 10, upgrade: 'server' },
+                reward: { globalOutput: 1.5, desc: "解锁青椒招聘 / 全员产出+50%" }
+            },
+            {
+                id: 5, name: "院士", color: "#ff4d4f",
+                req: { score: 500000, totalScore: 3000000, team: 8, papers: 30, project: 'outstanding' },
+                reward: { sanSave: 0.1, desc: "获得[终身成就]Buff (SAN流失-90%)" }
+            }
+        ],
+
+        // === 项目列表 ===
+        projects: [
+            { id: 'youth', name: '青年基金', reqScore: 5000, reqPaper: 0, reward: 20000 },
+            { id: 'general', name: '面上项目', reqScore: 50000, reqPaper: 2, reward: 100000 },
+            { id: 'key', name: '重点研发计划', reqScore: 200000, reqPaper: 5, reward: 500000 },
+            { id: 'outstanding', name: '杰青项目', reqScore: 1000000, reqPaper: 10, reward: 2000000 }
+        ],
+
+        dialogues: {
+            cake: ["好的老师！", "为了文章！", "谢谢栽培！", "真香！", "充满干劲！"],
+            push: ["今晚通宵！", "别催了...", "马上出结果！", "头发掉光了...", "正在写！"]
+        }
+    },
+
+    init() {
+        setInterval(() => this.loop(), 1000); // 1秒心跳
+        ui.render();
+    },
+
+    loop() {
+        let d = this.data;
+        let baseIncome = 0;
+        let globalSanDrain = 1.0; 
+        let globalOutputMult = 1.0;
+        let eventProtect = false;
+        let manuscriptQualityMod = 0; 
+
+        // 0. 获取当前制度 & 策略
+        let policy = d.policies.find(p => p.id === d.currentPolicy);
+        globalOutputMult *= policy.out;
+        globalSanDrain *= policy.san;
+
+        if (d.currentStrategy === 'speed') { globalOutputMult *= 1.2; globalSanDrain *= 1.1; }
+        else if (d.currentStrategy === 'quality') { globalOutputMult *= 0.8; manuscriptQualityMod += 2; }
+
+        // 1. 计算人员Buff
+        d.students.forEach(s => {
+            if (s.status === 'working' && s.buff) {
+                if (s.buff === 'san_save') globalSanDrain *= 0.8; 
+                if (s.buff === 'output_boost') globalOutputMult += 0.2; 
+                if (s.buff === 'finance_guard') eventProtect = true; 
+            }
+        });
+
+        // 2. 计算设施Buff (带耐久)
+        d.ownedUpgrades.forEach(up => {
+            if (up.durability > 0) {
+                up.durability -= 1; // 磨损
+                let def = d.upgrades.find(u => u.id === up.id);
+                if (up.id === 'coffee') globalSanDrain *= def.val;
+                if (up.id === 'server') globalOutputMult += (def.val - 1);
+                if (up.id === 'printer') globalOutputMult += (def.val - 1);
+                if (up.id === 'tem') manuscriptQualityMod += 1; 
+            }
+        });
+
+        // 3. 计算晋升Buff
+        if (d.level >= 4) globalOutputMult += 0.5;
+        if (d.level >= 5) globalSanDrain *= 0.1; 
+
+        // 4. 计算临时Buff
+        let now = d.gameTick;
+        if (d.tempBuffs['reagent'] && d.tempBuffs['reagent'] > now) globalOutputMult += 0.5;
+        if (d.tempBuffs['maintain'] && d.tempBuffs['maintain'] > now) globalSanDrain *= 0.5;
+
+        // 5. 学期重置 (300s)
+        d.gameTick++;
+        if (d.gameTick % d.semesterDuration === 0) {
+            d.students.forEach(s => s.cakes = 0);
+            d.policyChangedThisSemester = false;
+            ui.showToast("🔔 新学期！全员胃口已重置");
+        }
+
+        // 6. 产出与状态 
+        for (let i = d.students.length - 1; i >= 0; i--) {
+            let s = d.students[i];
+            
+            if (s.status === 'working') {
+                let effectiveOutput = s.output * globalOutputMult;
+                baseIncome += effectiveOutput;
+                
+                // 积累科研进度 -> 手稿
+                if (!s.researchProgress) s.researchProgress = 0;
+                s.researchProgress += (effectiveOutput * 0.1); 
+                if (s.researchProgress >= 1000) {
+                    s.researchProgress = 0;
+                    let qualRoll = Math.random() * (s.output + (manuscriptQualityMod * 20));
+                    let tier = 'C';
+                    if (qualRoll > 150) tier = 'S';
+                    else if (qualRoll > 100) tier = 'A';
+                    else if (qualRoll > 50) tier = 'B';
+                    
+                    d.manuscripts[tier]++;
+                    ui.showToast(`📄 ${s.name} 产出 [${tier}级] 手稿!`);
+                }
+
+                s.san -= globalSanDrain;
+
+                // 摸鱼检测
+                let slackProb = s.slackChance || 0.1;
+                if (s.type === 'undergrad') slackProb += 0.1;
+                if (Math.random() < (slackProb / 10)) s.status = 'slacking';
+
+                if (s.san <= 0) {
+                    s.san = 0;
+                    if (s.type === 'undergrad') {
+                        d.students.splice(i, 1);
+                        ui.showToast("🏃‍♂️ 本科生提桶跑路了");
+                    } else {
+                        s.status = 'sleeping';
+                        if (Math.random() < 0.01 && !s.hasBreakdown) {
+                            s.hasBreakdown = true;
+                            s.desc = "已黑化";
+                            s.output *= 0.5; 
+                            ui.showToast(`💔 ${s.name} 精神崩溃！能力大幅下降`);
+                        }
+                    }
+                }
+            } else if (s.status === 'sleeping') {
+                s.san += 5;
+                if (s.san >= s.maxSan) {
+                    s.san = s.maxSan;
+                    s.status = 'working';
+                    s.cakes = 0;
+                }
+            }
+        }
+
+        let totalIncome = Math.floor(baseIncome + 1);
+
+        // 7. 随机事件逻辑
+        let rand = Math.random();
+        if (d.gameTick % 30 !== 0) { 
+            let eventChance = 0.05 + (d.students.length * 0.02);
+            if (d.currentPolicy === '996') eventChance += 0.05; 
+            
+            if (rand < eventChance) {
+                let evt = d.events[Math.floor(Math.random() * d.events.length)];
+                if (evt.val < 0 && eventProtect && Math.random() < 0.2) {
+                    ui.showToast("🛡️ 博士·李 及时止损，避免了事故！");
+                } else {
+                    totalIncome += evt.val;
+                    document.getElementById('notice-text').innerText = `${evt.text} (${evt.val > 0 ? '+' : ''}${evt.val})`;
+                }
+            } else if (rand > 0.8) { 
+                let gossip = d.flavorEvents[Math.floor(Math.random() * d.flavorEvents.length)];
+                document.getElementById('notice-text').innerText = gossip;
+            }
+        }
+
+        d.score += totalIncome;
+        d.totalScore += totalIncome;
+        if (d.score < 0) d.score = 0;
+
+        ui.render();
+    },
+
+    manualClick() {
+        let boost = this.data.level >= 2 ? 20 : 0;
+        this.data.score += (10 + boost);
+        this.data.totalScore += (10 + boost);
+        ui.render();
+        if(navigator.vibrate) navigator.vibrate(50);
+    },
+
+    buySeat() {
+        let d = this.data;
+        if (d.score < d.costs.seat) return ui.showToast("经费不足!");
+        d.score -= d.costs.seat;
+        d.maxSeats++;
+        d.costs.seat += 1000;
+        ui.showToast("扩建成功!");
+        ui.render();
+    },
+
+    buyUpgrade(id) {
+        let d = this.data;
+        let def = d.upgrades.find(u => u.id === id);
+        let owned = d.ownedUpgrades.find(u => u.id === id);
+        
+        if (!owned) { 
+            if (d.score < def.cost) return ui.showToast("经费不足!");
+            d.score -= def.cost;
+            d.ownedUpgrades.push({ id: id, durability: def.maxDurability });
+            ui.showToast(`购买 ${def.name} 成功!`);
+        } else { 
+            let repairCost = Math.floor(def.cost * 0.5);
+            if (d.score < repairCost) return ui.showToast("维修费不足!");
+            d.score -= repairCost;
+            owned.durability = def.maxDurability;
+            ui.showToast(`维修 ${def.name} 成功!`);
+        }
+        ui.render();
+    },
+
+    setPolicy(policyId) {
+        let d = this.data;
+        if(d.policyChangedThisSemester) return ui.showToast("本学期已调整过制度！");
+        d.currentPolicy = policyId;
+        d.policyChangedThisSemester = true;
+        ui.showToast("制度已颁布！");
+        ui.render();
+    },
+
+    buySupply(id) {
+        let d = this.data;
+        let supply = d.supplies.find(s => s.id === id);
+        if (d.score < supply.cost) return ui.showToast("经费不足!");
+        
+        d.score -= supply.cost;
+        
+        if (supply.type === 'heal') {
+            d.students.forEach(s => {
+                s.san += supply.val;
+                if(s.san > s.maxSan) s.san = s.maxSan;
+            });
+            ui.showToast("全员回血成功!");
+        } else {
+            d.tempBuffs[id] = d.gameTick + supply.duration;
+            ui.showToast(`${supply.name} 生效中!`);
+        }
+        ui.render();
+    },
+
+    applyProject(id) {
+        let d = this.data;
+        let proj = d.projects.find(p => p.id === id);
+        if (d.claimedProjects.includes(id)) return;
+        if (d.totalScore < proj.reqScore || d.papers < proj.reqPaper) return ui.showToast("条件未满足!");
+
+        d.score += proj.reward;
+        d.claimedProjects.push(id);
+        ui.showToast(`申请成功! 获得 ¥${proj.reward}`);
+        ui.render();
+    },
+
+    submitPaper(tier) {
+        let d = this.data;
+        let costTier = null;
+        if (tier === 'S' && d.manuscripts.S > 0) costTier = 'S';
+        else if (tier === 'A' && d.manuscripts.A > 0) costTier = 'A';
+        else if (tier === 'B' && d.manuscripts.B > 0) costTier = 'B';
+        else if (tier === 'C' && d.manuscripts.C > 0) costTier = 'C';
+        
+        if (!costTier) return ui.showToast("没有可用手稿!");
+        d.manuscripts[costTier]--;
+
+        // 概率计算
+        let successRate = 0;
+        if (tier === 'S') successRate = (costTier === 'S' ? 0.3 : (costTier === 'A' ? 0.1 : 0.01)); 
+        if (tier === 'A') successRate = (costTier === 'S' ? 0.9 : (costTier === 'A' ? 0.5 : 0.1)); 
+        if (tier === 'C') successRate = 1.0; 
+
+        if (Math.random() < successRate) {
+            let reward = (tier === 'S' ? 5 : (tier === 'A' ? 2 : 1));
+            let score = (tier === 'S' ? 5000 : (tier === 'A' ? 1000 : 200));
+            d.papers += reward;
+            d.totalScore += score;
+            alert(`🎉 接收！(${costTier}级稿件 -> ${tier}刊物)\n论文+${reward} 声望+${score}`);
+        } else {
+            alert(`😭 拒稿！(${costTier}级稿件 -> ${tier}刊物)\n全员心态崩了 (SAN-10)`);
+            d.students.forEach(s => { s.san -= 10; if(s.san<0)s.san=0; });
+        }
+        ui.render();
+    },
+
+    wakeUpStudent(index) {
+        let s = this.data.students[index];
+        if (s.status === 'slacking') {
+            s.status = 'working';
+            s.san -= 5;
+            this.data.score += 50; 
+            ui.showToast(`已提醒 ${s.name} 干活 (经费+50)`);
+            ui.render();
+        }
+    },
+
+    tryPromote() {
+        let d = this.data;
+        let currentRankIdx = d.level - 1; 
+        if (currentRankIdx >= d.ranks.length - 1) {
+            ui.showToast("已登顶学术之巅！");
+            return;
+        }
+        let nextRank = d.ranks[currentRankIdx + 1];
+        let req = nextRank.req;
+        
+        let errors = [];
+        if (d.score < req.score) errors.push(`经费不足 (${d.score}/${req.score})`);
+        if (d.totalScore < req.totalScore) errors.push(`声望不足 (${d.totalScore}/${req.totalScore})`);
+        if (d.students.length < req.team) errors.push(`团队规模不足 (${d.students.length}/${req.team})`);
+        if (d.papers < req.papers) errors.push(`论文不足 (${d.papers}/${req.papers})`);
+        if (req.upgrade && !d.ownedUpgrades.find(u => u.id === req.upgrade)) errors.push(`未拥有高性能工作站`);
+        if (req.project && !d.claimedProjects.includes(req.project)) errors.push(`未完成杰青项目`);
+
+        if (errors.length > 0) {
+            alert("评审意见：\n" + errors.join("\n"));
+            return;
+        }
+
+        d.level++;
+        d.title = nextRank.name;
+        alert(`🎉 恭喜晋升为 【${nextRank.name}】！\n获得特权：${nextRank.reward.desc}`);
+        ui.render();
+    },
+
+    recruit(type) {
+        if (type === 'undergrad') {
+            this.confirmRecruit({
+                type: 'undergrad',
+                name: "本科生",
+                maxSan: 40,
+                output: 2,
+                cost: this.data.costs.undergrad,
+                slackChance: 0.3 
+            });
+            return;
+        }
+        if (type === 'postdoc' && this.data.level < 3) return ui.showToast("职称不足！(需教授)");
+        if (type === 'lecturer' && this.data.level < 4) return ui.showToast("职称不足！(需杰青)");
+        
+        this.openRecruitModal(type);
+    },
+
+    getAvailableCandidates(type) {
+        return this.data.roster.filter(c => c.type === type && c.status === 0);
+    },
+
+    confirmRecruit(candidateData) {
+        let d = this.data;
+        let cost = candidateData.cost;
+        if (d.score < cost) return ui.showToast("经费不足!");
+        if (d.students.length >= d.maxSeats) return ui.showToast("工位已满!");
+
+        d.score -= cost;
+        let newStudent = JSON.parse(JSON.stringify(candidateData));
+        newStudent.instanceId = Date.now() + Math.random(); 
+        newStudent.cakes = 0;
+        newStudent.status = 'working';
+        newStudent.san = newStudent.maxSan;
+        newStudent.researchProgress = 0;
+        d.students.push(newStudent);
+        
+        if (candidateData.id) {
+            let rosterItem = d.roster.find(r => r.id === candidateData.id);
+            if(rosterItem) rosterItem.status = 1;
+        }
+        ui.showToast(`成功录用: ${newStudent.name}`);
+        ui.render();
+    },
+
+    feedCake(index) {
+        let s = this.data.students[index];
+        if (s.cakes >= 3) return ui.showToast(`${s.name}: 老师，真的吃不下了...`);
+        s.san += 30;
+        if (s.san > s.maxSan) s.san = s.maxSan;
+        s.cakes++;
+        if (s.status === 'sleeping') s.status = 'working';
+        let reply = this.data.dialogues.cake[Math.floor(Math.random() * this.data.dialogues.cake.length)];
+        ui.showToast(`${s.name}:\n"${reply}"`);
+        ui.render();
+    },
+
+    pushWork(index) {
+        let s = this.data.students[index];
+        if (s.status === 'sleeping') return ui.showToast("正在补觉，别催了...");
+        if (s.san <= 15) return ui.showToast("再催就要崩了！");
+        let gain = s.output * 10;
+        this.data.score += gain;
+        this.data.totalScore += gain;
+        s.san -= 10;
+        if(s.san < 0) s.san = 0;
+        let reply = this.data.dialogues.push[Math.floor(Math.random() * this.data.dialogues.push.length)];
+        ui.showToast(`${s.name}:\n"${reply}"\n(积分+${gain}, SAN-10)`);
+        ui.render();
+    },
+    
+    openRecruitModal(type) {
+        let candidates = this.getAvailableCandidates(type);
+        ui.showRecruitModal(candidates, type);
+    },
+
+    openManageModal(index) {
+        let s = this.data.students[index];
+        this.currentManageIndex = index;
+        let html = `
+            <div style="text-align:center; margin-bottom:15px;">
+                <div style="font-size:16px; font-weight:bold;">${s.name}</div>
+                <div style="font-size:12px; color:#666;">SAN: ${Math.floor(s.san)}/${s.maxSan} | 产出: ${s.output}/s</div>
+            </div>
+            <div class="manage-actions">
+                <div class="manage-btn-lg" onclick="game.trainStudent(${index}, 'output')">
+                    <span>🧠 学术特训 (产出+5)</span>
+                    <span class="manage-cost">¥500</span>
+                </div>
+                <div class="manage-btn-lg" onclick="game.trainStudent(${index}, 'san')">
+                    <span>❤️ 心理建设 (SAN+20)</span>
+                    <span class="manage-cost">¥300</span>
+                </div>
+                <div class="manage-btn-lg" style="border-color:#ff4d4f; color:#ff4d4f" onclick="game.fireStudent(${index})">
+                    <span>❌ 办理退学/辞退</span>
+                    <span class="manage-cost">免费</span>
+                </div>
+            </div>
+        `;
+        document.getElementById('manage-body').innerHTML = html;
+        document.getElementById('modal-manage').classList.add('open');
+    },
+
+    trainStudent(index, type) {
+        let s = this.data.students[index];
+        let cost = type === 'output' ? 500 : 300;
+        if(this.data.score < cost) return ui.showToast("经费不足!");
+        this.data.score -= cost;
+        if(type === 'output') {
+            s.output += 5;
+            ui.showToast(`${s.name} 产出提升!`);
+        } else {
+            s.maxSan += 20;
+            s.san += 20;
+            ui.showToast(`${s.name} 抗压提升!`);
+        }
+        ui.closeModal();
+        ui.render();
+    },
+
+    fireStudent(index) {
+        let s = this.data.students[index];
+        if(!confirm(`确定要辞退 ${s.name} 吗？`)) return;
+        this.data.students.splice(index, 1);
+        ui.showToast("已办理离职手续");
+        if(s.id && isNaN(s.id)) { // 是固定人员
+             // 实际上我们在recruit里没有存原始ID的引用回滚，这里简化处理
+             // 复杂版本需要遍历roster将对应status置0
+        }
+        ui.closeModal();
+        ui.render();
+    }
+};
+
+// === UI 渲染逻辑 (View) ===
+const ui = {
+    render() {
+        let d = game.data;
+        
+        document.getElementById('score-display').innerText = d.score;
+        document.getElementById('total-xp').innerText = "累计声望: " + d.totalScore;
+        document.getElementById('paper-count').innerText = "发表论文: " + d.papers + " 篇";
+        document.getElementById('level-title').innerText = d.title;
+        document.getElementById('seat-badge').innerText = `${d.students.length}/${d.maxSeats}`;
+        let totalManuscripts = d.manuscripts.C + d.manuscripts.B + d.manuscripts.A + d.manuscripts.S;
+        document.getElementById('manuscript-count').innerText = totalManuscripts;
+        
+        // 更新学期进度条
+        let semesterTime = 300 - (d.gameTick % d.semesterDuration); // 倒计时
+        let semesterProgress = ((d.semesterDuration - semesterTime) / d.semesterDuration) * 100;
+        document.getElementById('semester-fill').style.width = semesterProgress + "%";
+        document.getElementById('semester-time').innerText = semesterTime + "s";
+
+        // 渲染设备监控
+        let equipHtml = '';
+        if(d.ownedUpgrades.length === 0) {
+            equipHtml = '<div style="font-size:10px; color:#999; padding:5px;">暂无设备，去行政处购买</div>';
+        } else {
+            d.ownedUpgrades.forEach(up => {
+                let def = d.upgrades.find(u => u.id === up.id);
+                let hpPct = (up.durability / def.maxDurability) * 100;
+                equipHtml += `
+                <div class="equip-item ${up.durability<=0?'broken':''}" onclick="game.quickRepair('${up.id}')">
+                    <div class="equip-name">${def.name}</div>
+                    <div class="equip-hp"><div class="equip-hp-fill ${hpPct<30?'low':''}" style="width:${hpPct}%"></div></div>
+                    <div class="repair-overlay">维修</div>
+                </div>`;
+            });
+        }
+        document.getElementById('equip-monitor').innerHTML = equipHtml;
+
+        // 策略按钮状态
+        document.querySelectorAll('.strat-opt').forEach(el => el.classList.remove('active'));
+        document.getElementById('strat-' + d.currentStrategy).classList.add('active');
+
+        // 计算产出
+        let rate = 1;
+        let globalOutputMult = 1.0;
+        if(d.currentStrategy === 'speed') globalOutputMult *= 1.2;
+        if(d.currentStrategy === 'quality') globalOutputMult *= 0.8;
+        let policy = d.policies.find(p => p.id === d.currentPolicy);
+        globalOutputMult *= policy.out;
+        
+        if (d.ownedUpgrades.some(u => u.id === 'server' && u.durability > 0)) globalOutputMult += 0.1;
+        if (d.ownedUpgrades.some(u => u.id === 'printer' && u.durability > 0)) globalOutputMult += 0.15;
+        if (d.level >= 4) globalOutputMult += 0.5; 
+        if (d.tempBuffs['reagent'] && d.tempBuffs['reagent'] > d.gameTick) globalOutputMult += 0.5;
+
+        d.students.forEach(s => { 
+            if(s.status === 'working' && s.buff === 'output_boost') globalOutputMult += 0.2;
+        });
+        d.students.forEach(s => { 
+            if(s.status === 'working') rate += (s.output * globalOutputMult); 
+        });
+        document.getElementById('rate-display').innerText = "+" + Math.floor(rate) + "/s";
+
+        // 渲染 中控台格子
+        let gridHtml = '';
+        d.students.forEach((s, idx) => {
+            let emoji = s.type==='undergrad'?'🐹':(s.type==='master'?'🐱':(s.type==='phd'?'🦁':(s.type==='postdoc'?'🦊':'🐉')));
+            let sleep = s.status === 'sleeping' ? '<div class="zzz">Zzz</div>' : '';
+            let style = s.status === 'sleeping' ? 'filter:grayscale(1)' : '';
+            let classes = `pixel-char ${s.type}`;
+            if(s.status === 'slacking') classes += ' slacking';
+            if(s.status === 'working') classes += ' working';
+            if(s.hasBreakdown) classes += ' broken';
+            
+            let clickAction = s.status === 'slacking' ? `onclick="game.wakeUpStudent(${idx})"` : '';
+            
+            gridHtml += `<div class="${classes}" style="${style}" ${clickAction}>${emoji}${sleep}</div>`;
+        });
+        for(let i=0; i < (d.maxSeats - d.students.length); i++) {
+            gridHtml += `<div class="pixel-char empty">?</div>`;
+        }
+        gridHtml += `<div class="pixel-char add-btn" onclick="game.buySeat()"><div style="font-size:20px; color:#1890ff; font-weight:900">+</div><div class="add-price">¥${d.costs.seat}</div></div>`;
+        document.getElementById('grid-box').innerHTML = gridHtml;
+
+        // 渲染 成员列表
+        let listHtml = '';
+        d.students.forEach((s, idx) => {
+            let color = s.san < 30 ? '#ff4d4f' : '#40e0d0';
+            let btnState = s.type === 'undergrad' ? 'visibility:hidden' : '';
+            let btnOp = s.cakes >= 3 ? 'opacity:0.5' : '';
+            let buffTag = s.desc ? `<span class="buff-tag">${s.desc}</span>` : '';
+            
+            listHtml += `
+            <div class="pop-card staff-card" style="margin-bottom:10px; padding:10px;">
+                <div class="staff-left">
+                    <div class="staff-name">
+                        <span class="tag ${s.type}">${s.type}</span>${s.name} ${buffTag}
+                        <span style="font-size:12px; font-weight:normal; color:#999; margin-left:5px">
+                            ${s.status==='sleeping'?'(补觉)':(s.status==='slacking'?'(摸鱼中)':'(工作)')}
+                        </span>
+                        <button class="manage-btn" onclick="game.openManageModal(${idx})" style="margin-left:auto; margin-right:5px;">管理</button>
+                    </div>
+                    <div style="font-size:10px; color:#666; font-weight:bold; margin-top:4px;">
+                        SAN: ${Math.floor(s.san)}/${s.maxSan} | 产出: ${s.output}/s
+                    </div>
+                    <div class="progress-bar"><div class="progress-fill" style="width:${(s.san/s.maxSan)*100}%; background:${color}"></div></div>
+                </div>
+                <div class="action-group" style="${btnState}">
+                    <div style="display:flex; align-items:center; gap:5px;">
+                        <span class="cake-txt">🍪 ${s.cakes}/3</span>
+                        <button class="push-btn" onclick="game.pushWork(${idx})">催实验</button>
+                        <button class="mini-btn" style="${btnOp}" onclick="game.feedCake(${idx})">画饼</button>
+                    </div>
+                </div>
+            </div>`;
+        });
+        if(d.students.length===0) listHtml = '<div style="text-align:center; color:#ccc; margin-top:20px;">空无一人...</div>';
+        document.getElementById('staff-list').innerHTML = listHtml;
+
+        // 渲染 制度选择
+        let policyHtml = '';
+        d.policies.forEach(p => {
+            let active = d.currentPolicy === p.id ? 'active' : '';
+            policyHtml += `
+            <div class="policy-btn ${active}" onclick="game.setPolicy('${p.id}')">
+                <div class="p-name">${p.name}</div>
+                <div class="p-desc">${p.desc}</div>
+            </div>`;
+        });
+        document.getElementById('policy-list').innerHTML = policyHtml;
+
+        // 渲染 晋升考核
+        let rankHtml = '';
+        if(d.level < 5) {
+            let next = d.ranks[d.level]; 
+            rankHtml = `
+            <div style="font-size:12px; font-weight:bold; margin-bottom:10px; color:#1890ff;">当前目标：${next.name}</div>
+            <div class="rank-req-list">
+                <div class="rank-req-item ${d.score>=next.req.score?'ok':'no'}">经费 > ${next.req.score} (${d.score})</div>
+                <div class="rank-req-item ${d.totalScore>=next.req.totalScore?'ok':'no'}">声望 > ${next.req.totalScore} (${d.totalScore})</div>
+                <div class="rank-req-item ${d.students.length>=next.req.team?'ok':'no'}">团队 > ${next.req.team}人 (${d.students.length})</div>
+                <div class="rank-req-item ${d.papers>=next.req.papers?'ok':'no'}">论文 > ${next.req.papers}篇 (${d.papers})</div>
+                ${next.req.upgrade ? `<div class="rank-req-item ${d.ownedUpgrades.some(u=>u.id===next.req.upgrade)?'ok':'no'}">特殊：拥有工作站</div>` : ''}
+                ${next.req.project ? `<div class="rank-req-item ${d.claimedProjects.includes(next.req.project)?'ok':'no'}">特殊：完成杰青项目</div>` : ''}
+            </div>
+            <div class="rank-reward">🎁 奖励：${next.reward.desc}</div>
+            <button class="mini-btn" style="margin-top:15px; background:#000; width:100%" onclick="game.tryPromote()">申请晋升</button>
+            `;
+        } else {
+            rankHtml = '<div style="text-align:center; font-weight:bold; color:#ff4d4f; padding:20px;">🎉 您已登顶学术之巅！</div><div style="font-size:12px; color:#666; text-align:center;">享受终身荣誉 Buff</div>';
+        }
+        document.getElementById('rank-evaluation-box').innerHTML = rankHtml;
+
+        // 渲染 手稿投稿
+        let manuHtml = '';
+        ['S','A','B','C'].forEach(tier => {
+            let count = d.manuscripts[tier];
+            if(count > 0) {
+                let color = tier==='S'?'#ff4d4f':(tier==='A'?'#722ed1':'#333');
+                manuHtml += `<div class="submit-btn" onclick="game.submitPaper('${tier}')" style="border-color:${color}; color:${color}">
+                    <div class="submit-name">投 ${tier} 级手稿</div>
+                    <div class="submit-prob">库存: ${count}</div>
+                </div>`;
+            }
+        });
+        if(manuHtml === '') manuHtml = '<div style="font-size:10px; color:#999; text-align:center; width:100%;">暂无手稿</div>';
+        document.getElementById('manuscript-grid').innerHTML = manuHtml;
+
+        // 渲染 项目列表
+        let projHtml = '';
+        d.projects.forEach(p => {
+            let claimed = d.claimedProjects.includes(p.id);
+            let canClaim = !claimed && d.totalScore >= p.reqScore && d.papers >= p.reqPaper;
+            let status = claimed ? '<span style="color:#999">已获批</span>' : (canClaim ? '<button class="buy-btn" onclick="game.applyProject(\''+p.id+'\')">申请</button>' : '<span style="font-size:10px; color:#999">未达标</span>');
+            
+            projHtml += `
+            <div class="project-card">
+                <div>
+                    <div style="font-weight:bold;">${p.name}</div>
+                    <div class="proj-req">声望>${p.reqScore} 论文>${p.reqPaper}</div>
+                </div>
+                <div style="text-align:right">
+                    <div class="proj-reward">+¥${p.reward}</div>
+                    ${status}
+                </div>
+            </div>`;
+        });
+        document.getElementById('project-list').innerHTML = projHtml;
+
+        // 渲染 物资列表
+        let supplyHtml = '';
+        d.supplies.forEach(s => {
+            supplyHtml += `
+            <div class="supply-card" onclick="game.buySupply('${s.id}')">
+                <div class="supply-name">${s.name}</div>
+                <div class="supply-effect">${s.desc}</div>
+                <div class="supply-price">¥${s.cost}</div>
+            </div>`;
+        });
+        document.getElementById('supply-list').innerHTML = supplyHtml;
+
+        // 渲染 升级列表
+        let upHtml = '';
+        d.upgrades.forEach(u => {
+            let owned = d.ownedUpgrades.find(ou => ou.id === u.id);
+            let btn = '';
+            let durabilityHtml = '';
+            
+            if (owned) {
+                let pct = (owned.durability / u.maxDurability) * 100;
+                durabilityHtml = `<div class="durability-bar"><div class="durability-fill" style="width:${pct}%; background:${pct<30?'#ff4d4f':'#1890ff'}"></div></div><div style="font-size:9px;color:#999">耐久: ${owned.durability}/${u.maxDurability}</div>`;
+                if (owned.durability <= 0) {
+                    let repairCost = Math.floor(u.cost * 0.5);
+                    btn = `<button class="buy-btn repair" onclick="game.buyUpgrade('${u.id}')">维修(¥${repairCost})</button>`;
+                } else {
+                    btn = '<button class="buy-btn owned">运行中</button>';
+                }
+            } else {
+                btn = `<button class="buy-btn" onclick="game.buyUpgrade('${u.id}')">购买</button>`;
+            }
+
+            upHtml += `
+            <div class="upgrade-item">
+                <div class="up-icon">📦</div>
+                <div class="up-info">
+                    <div class="up-name">${u.name}</div>
+                    <div class="up-desc">${u.desc}</div>
+                    <div class="up-cost">${owned?'':('¥'+u.cost)}</div>
+                    ${durabilityHtml}
+                </div>
+                <div>${btn}</div>
+            </div>`;
+        });
+        document.getElementById('upgrade-list').innerHTML = upHtml;
+        
+        // 更新招聘卡解锁状态
+        if(d.level >= 3) document.getElementById('card-postdoc').classList.remove('locked');
+        if(d.level >= 4) document.getElementById('card-lecturer').classList.remove('locked');
+    },
+
+    showRecruitModal(candidates, type) {
+        let html = '';
+        if (candidates.length === 0) {
+            html = '<div style="text-align:center; padding:20px; color:#999;">该类型人才已全部招募完毕</div>';
+        } else {
+            candidates.forEach((c, i) => {
+                html += `
+                <div class="candidate-card" onclick="ui.selectCandidate(${i})">
+                    <div>
+                        <div class="c-name">${c.name} <span class="c-tag">${c.type}</span></div>
+                        <div class="c-info">特性: <span class="c-buff">${c.desc}</span></div>
+                    </div>
+                    <div style="text-align:right;">
+                        <div class="c-stats">SAN: ${c.maxSan}</div>
+                        <div class="c-stats">产出: ${c.output}</div>
+                        <div style="color:#ff4d4f; font-weight:bold; margin-top:5px;">¥${c.cost}</div>
+                    </div>
+                </div>`;
+            });
+        }
+        document.getElementById('candidate-list').innerHTML = html;
+        document.getElementById('modal-recruit').classList.add('open');
+        this.currentCandidates = candidates;
+    },
+
+    selectCandidate(index) {
+        let c = this.currentCandidates[index];
+        game.confirmRecruit(c);
+        this.closeModal();
+    },
+
+    openManageModal(index) {
+        game.openManageModal(index);
+    },
+
+    closeModal() {
+        document.querySelectorAll('.modal-overlay').forEach(el => el.classList.remove('open'));
+    },
+
+    switchTab(pageId, tabEl) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById('page-' + pageId).classList.add('active');
+        document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+        tabEl.classList.add('active');
+    },
+
+    showToast(msg) {
+        let t = document.getElementById('toast');
+        t.innerText = msg;
+        t.style.display = 'block';
+        if(this.toastTimer) clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => t.style.display = 'none', 2500);
+    }
+};
+
+// 启动游戏
+game.init();
+
+</script>
+</body>
+</html>
